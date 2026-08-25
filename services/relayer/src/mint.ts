@@ -13,6 +13,30 @@ const walletClient = createWalletClient({
 });
 
 /**
+ * Checks whether this requestId was already minted on-chain — guards against the
+ * relayer crashing between a confirmed completeFusion() tx and recording that fact
+ * locally, which would otherwise make a retry call completeFusion() again, hit the
+ * contract's RequestAlreadyProcessed revert, and burn through retries marking an
+ * already-successful mint as permanently failed.
+ */
+export async function getExistingMint(requestId: Hex): Promise<bigint | null> {
+  const processed = await publicClient.readContract({
+    address: destinationConfig.frankenStyleNftAddress,
+    abi: frankenStyleNftAbi,
+    functionName: "processedRequests",
+    args: [requestId],
+  });
+  if (!processed) return null;
+
+  return publicClient.readContract({
+    address: destinationConfig.frankenStyleNftAddress,
+    abi: frankenStyleNftAbi,
+    functionName: "requestIdToTokenId",
+    args: [requestId],
+  });
+}
+
+/**
  * Submits completeFusion() on Robinhood Chain. The user never signs or pays for this
  * tx — the relayer's account covers gas, which is what makes minting "gasless" from
  * the user's perspective per the spec.

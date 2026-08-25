@@ -10,6 +10,12 @@ export interface WhitelistedCollection {
   chainId: number;
   address: Address;
   name: string;
+  /**
+   * Explicit token ids to crawl, for collections that aren't sequentially numbered
+   * from 1 (or don't implement ERC721Enumerable's `totalSupply()` at all). When
+   * omitted, the crawler falls back to reading `totalSupply()` and walking 1..supply.
+   */
+  tokenIds?: string[];
 }
 
 export const collectionWhitelist: WhitelistedCollection[] = [

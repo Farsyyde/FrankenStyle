@@ -27,6 +27,45 @@ body {
   margin-bottom: 24px;
 }
 
+.app__tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.app__tab {
+  background: transparent;
+  color: #c4b5fd;
+  border: 1px solid #3f3060;
+  border-radius: 999px;
+  padding: 6px 16px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.app__tab--active {
+  background: #2e2140;
+  color: #f5f3ff;
+  border-color: #db2777;
+}
+
+.app__chain-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: #c4b5fd;
+  font-size: 13px;
+}
+
+.app__chain-select select {
+  background: #1a1225;
+  color: #f5f3ff;
+  border: 1px solid #3f3060;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
 .nft-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));

@@ -1,0 +1,68 @@
+name: frankenstyle
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: frankenstyle
+      POSTGRES_PASSWORD: frankenstyle
+      POSTGRES_DB: frankenstyle
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # Applied in alphabetical order on first init only. If you change either schema
+      # after the volume already exists, apply it manually:
+      #   docker compose exec postgres psql -U frankenstyle -f /docker-entrypoint-initdb.d/...
+      - ./services/indexer/src/schema.sql:/docker-entrypoint-initdb.d/10-indexer.sql:ro
+      - ./services/relayer/src/schema.sql:/docker-entrypoint-initdb.d/20-relayer.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U frankenstyle"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  indexer:
+    build:
+      context: .
+      dockerfile: services/indexer/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - services/indexer/.env
+    environment:
+      DATABASE_URL: postgres://frankenstyle:frankenstyle@postgres:5432/frankenstyle
+    ports:
+      - "4001:4001"
+
+  relayer:
+    build:
+      context: .
+      dockerfile: services/relayer/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      indexer:
+        condition: service_started
+    env_file:
+      - services/relayer/.env
+    environment:
+      DATABASE_URL: postgres://frankenstyle:frankenstyle@postgres:5432/frankenstyle
+      INDEXER_URL: http://indexer:4001
+
+  renderer:
+    build:
+      context: .
+      dockerfile: services/renderer/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - services/renderer/.env
+    ports:
+      - "4002:4002"
+
+volumes:
+  postgres-data:

@@ -65,6 +65,30 @@ cp .env.example .env                      # fill in WalletConnect/Alchemy keys +
 pnpm dev
 ```
 
+### Or with Docker Compose
+
+Once each service's `.env` is filled in (`cp services/<name>/.env.example services/<name>/.env`),
+`docker-compose.yml` runs Postgres plus the indexer/relayer/renderer with the schema
+already applied on first boot:
+
+```bash
+docker compose up --build
+```
+
+The frontend isn't containerized (it's a static Vite app meant to be deployed to a
+static host) — run it with `pnpm dev` as above, pointed at the compose services'
+ports (4001/4002).
+
+## Testing
+
+```bash
+pnpm -r typecheck   # all TS workspaces
+pnpm test           # vitest unit tests (relayer fusion logic, indexer crawler helpers)
+cd contracts && forge test
+```
+
+CI (`.github/workflows/ci.yml`) runs all three on every push/PR.
+
 ## Note on this scaffold
 
 Foundry could not be installed in the sandbox this repo was scaffolded in (its install

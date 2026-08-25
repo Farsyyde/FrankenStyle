@@ -8,12 +8,16 @@
   },
   "packageManager": "pnpm@10.33.0",
   "scripts": {
-    "build": "pnpm -r --filter=./packages/* --filter=./services/* --filter=./frontend build",
+    "build": "pnpm -r typecheck && pnpm --filter @frankenstyle/frontend build",
     "dev:relayer": "pnpm --filter @frankenstyle/relayer dev",
     "dev:indexer": "pnpm --filter @frankenstyle/indexer dev",
     "dev:renderer": "pnpm --filter @frankenstyle/renderer dev",
     "dev:frontend": "pnpm --filter @frankenstyle/frontend dev",
     "lint": "pnpm -r lint",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --if-present test"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["sharp"]
   }
 }

@@ -79,32 +79,67 @@ UserOperation through a bundler + paymaster is a drop-in replacement for the bod
 ## What's scaffolded vs. what's still a stub
 
 - **Contracts** (`contracts/`): both `BurnVault` and `FrankenStyleNFT` are complete
-  implementations with Foundry tests. **Foundry itself could not be installed in the
-  sandbox this was scaffolded in** (its install script's host is blocked by this
-  environment's network policy) — `forge build`/`forge test` have not been run against
-  these contracts. Run them in an environment with Foundry installed before deploying.
-  `lib/forge-std` and `lib/openzeppelin-contracts` are already vendored as git
-  submodules (pinned to v1.16.2 / v5.6.1) — run `git submodule update --init` after
-  cloning if they come up empty.
+  implementations with Foundry tests. **Foundry itself could not be built in the
+  sandbox this was scaffolded in.** Two things were tried: the official install
+  script (`foundryup`) is blocked outright by this environment's network policy, and
+  building `forge` from source via `cargo install` got much further (crates.io/GitHub
+  are reachable) but ultimately failed too — `svm-rs`'s build script fetches the solc
+  release list from `binaries.soliditylang.org` at *compile time*, and that host is
+  blocked as well. Net result: `forge build`/`forge test` have not been run against
+  these contracts here. `.github/workflows/ci.yml` runs both on every push using
+  `foundry-rs/foundry-toolchain`, which has normal network access on GitHub's
+  runners — check the Actions tab after this pushes, or just run `forge test`
+  locally, before deploying. `lib/forge-std` and `lib/openzeppelin-contracts` are
+  already vendored as git submodules (pinned to v1.16.2 / v5.6.1) — run
+  `git submodule update --init` after cloning if they come up empty.
 - **Trait indexer**: whitelist-driven crawler and `getTraits` API are implemented
-  against a real Postgres schema (`services/indexer/src/schema.sql`), but
-  `collections.config.ts` ships with an empty whitelist — add real collections before
-  running the crawler.
-- **Relayer**: event listener, burn verification, weighted trait-inheritance fusion
-  logic, and the mint call are all implemented end-to-end for a single source chain
-  (Base Sepolia, per the suggested build order). Add more `SourceChainRuntimeConfig`
-  entries in `services/relayer/src/config.ts` to expand to Ethereum/Arbitrum.
+  against a real Postgres schema (`services/indexer/src/schema.sql`), with bounded
+  crawl concurrency (`CRAWL_CONCURRENCY`) and support for both `totalSupply()`-based
+  sequential collections and an explicit `tokenIds` list for non-enumerable/
+  non-sequential ones (`collections.config.ts`). It ships with an **empty whitelist**
+  — add real collections before running the crawler.
+- **Relayer**: event listener, on-chain burn re-verification, rarity-weighted
+  trait-inheritance fusion logic, and the mint call are implemented end-to-end for a
+  single source chain (Base Sepolia, per the suggested build order). Failed jobs
+  retry (reset to `pending`) up to `MAX_MINT_ATTEMPTS` before being marked
+  permanently `failed`; before minting, the worker also checks
+  `processedRequests()` on-chain so a crash between a confirmed mint and recording
+  it locally can't cause a duplicate-mint attempt or a false "failed" verdict. After
+  a successful mint, it calls `BurnVault.markCompleted()` on the source chain
+  (best-effort — logged, not retried, if it fails) so the locked NFTs stop being
+  reclaimable. Add more `SourceChainRuntimeConfig` entries in
+  `services/relayer/src/config.ts` to expand to Ethereum/Arbitrum.
 - **Renderer**: metadata + image endpoints work today, falling back to a generated
   placeholder image when trait-layer PNGs aren't present under `LAYER_ASSETS_DIR` —
-  drop real layer art in before going live.
-- **Frontend**: wallet connect, NFT picker (via Alchemy NFT API), and the full
-  burn → approve → lock → poll-for-mint → reveal flow are implemented against Base
-  Sepolia. `likelyDead` in `useWalletNfts.ts` is a placeholder heuristic (no known
-  floor price) — replace with real signals once useful ones are identified.
+  drop real layer art in before going live. Composited images are pinned to IPFS via
+  Pinata when `PINATA_JWT` is set (`src/pinning.ts`, in-memory cache keyed by
+  tokenId); otherwise images are served directly from `/image/:tokenId`.
+- **Frontend**: wallet connect, an NFT picker (via Alchemy NFT API), a source-chain
+  selector (only chains with a `VITE_BURN_VAULT_ADDRESS_*` configured appear —
+  `src/lib/sourceChains.ts`), the full burn → approve → lock → poll-for-mint → reveal
+  flow, an optional post-mint OpenSea link (`VITE_OPENSEA_BASE_URL`), and a "My
+  FrankenStyle NFTs" gallery (built from `FusionCompleted` logs, not live ownership —
+  see `useMyFrankenStyleTokens.ts`) are all implemented. `likelyDead` in
+  `useWalletNfts.ts` is a placeholder heuristic (no known floor price) — replace with
+  real signals once useful ones are identified.
 - **Robinhood Chain network parameters are placeholders.** `packages/shared/src/chains.ts`
   and `frontend/src/lib/wagmi.ts` both define `robinhoodChain(Testnet)` with a `TODO`
   and env-var-driven chain id/RPC URL rather than guessing real values — fill these in
   once Robinhood Chain's actual parameters are available.
+- **Local dev / ops**: `docker-compose.yml` runs Postgres (schema auto-applied) plus
+  the indexer/relayer/renderer once each service's `.env` is filled in.
+  `.github/workflows/ci.yml` runs `forge build`/`forge test` and
+  `pnpm -r typecheck && pnpm test && pnpm --filter frontend build` on every push/PR.
+  Unit tests exist for the pure logic that's practical to test without live infra:
+  fusion trait-weighting (`services/relayer/src/fusion.test.ts`), IPFS URI resolution
+  and bounded-concurrency crawling (`services/indexer/src/*.test.ts`). Contract tests
+  are the Foundry suite under `contracts/test/`.
+- **All three Node services run via `tsx` directly (dev and "production" alike)**,
+  not a `tsc` build + `node dist/`. This was a deliberate fix, not the original
+  design: `packages/shared` ships as TypeScript source (no build step), which plain
+  compiled `node dist/index.js` output can't `import` — only a TS-aware loader can.
+  Running everything through `tsx` sidesteps that instead of adding a build step to
+  `packages/shared` that dev and prod would have to stay in sync on.
 
 ## Suggested next steps
 
@@ -114,8 +149,9 @@ Matches the spec's build order:
    contracts here, then deploy `BurnVault` to Base Sepolia.
 2. Deploy `FrankenStyleNFT` to a Robinhood Chain testnet once its real RPC/chain id are
    available (fill in the `TODO`s above first).
-3. Point `services/relayer/.env` and `services/indexer/.env` at both deployments and
-   run them locally against the testnets.
+3. `docker compose up --build` (after filling in each service's `.env`) to run
+   Postgres + indexer/relayer/renderer against the testnets, or run each with
+   `pnpm dev` individually.
 4. Add 1-2 real collections to `services/indexer/src/collections.config.ts` and run
    `pnpm --filter @frankenstyle/indexer crawl`.
 5. Run the frontend (`pnpm --filter @frankenstyle/frontend dev`), connect a testnet

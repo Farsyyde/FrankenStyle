@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+.git
+**/dist
+contracts/out
+contracts/cache
+contracts/broadcast
+frontend/dist
+*.log
+.env
+.env.*
+!.env.example

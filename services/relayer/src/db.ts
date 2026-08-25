@@ -51,8 +51,11 @@ export async function updateJobStatus(
   );
 }
 
-export async function incrementAttempts(requestId: Hex): Promise<void> {
-  await pool.query(`UPDATE fusion_jobs SET attempts = attempts + 1, updated_at = now() WHERE request_id = $1`, [
-    requestId,
-  ]);
+/** Increments attempts and returns the new count, so the caller can decide retry vs. terminal failure. */
+export async function incrementAttempts(requestId: Hex): Promise<number> {
+  const result = await pool.query<{ attempts: number }>(
+    `UPDATE fusion_jobs SET attempts = attempts + 1, updated_at = now() WHERE request_id = $1 RETURNING attempts`,
+    [requestId]
+  );
+  return result.rows[0].attempts;
 }

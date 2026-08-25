@@ -8,16 +8,17 @@ import { useFusionStatus } from "../hooks/useFusionStatus";
 
 type Stage = "select" | "approving" | "burning" | "pending" | "completed" | "error";
 
-const BURN_VAULT_ADDRESS = import.meta.env.VITE_BURN_VAULT_ADDRESS_BASE_SEPOLIA as Address | undefined;
 const FRANKEN_STYLE_NFT_ADDRESS = import.meta.env.VITE_FRANKEN_STYLE_NFT_ADDRESS as Address | undefined;
+const OPENSEA_BASE_URL = import.meta.env.VITE_OPENSEA_BASE_URL || undefined;
 
 interface FuseFlowProps {
   selected: WalletNft[];
+  burnVaultAddress: Address | undefined;
   onReset: () => void;
 }
 
 /** Drives the burn -> lock -> mint flow once 2+ NFTs are selected. */
-export function FuseFlow({ selected, onReset }: FuseFlowProps) {
+export function FuseFlow({ selected, burnVaultAddress, onReset }: FuseFlowProps) {
   const [stage, setStage] = useState<Stage>("select");
   const [errorMessage, setErrorMessage] = useState<string>();
   const [requestId, setRequestId] = useState<Hex>();
@@ -26,13 +27,13 @@ export function FuseFlow({ selected, onReset }: FuseFlowProps) {
   const { data: walletClient } = useWalletClient();
   const publicClient = usePublicClient();
 
-  const canFuse = selected.length >= 2 && Boolean(address) && Boolean(BURN_VAULT_ADDRESS);
+  const canFuse = selected.length >= 2 && Boolean(address) && Boolean(burnVaultAddress);
   const uniqueCollections = useMemo(() => [...new Set(selected.map((s) => s.collection))], [selected]);
 
   const status = useFusionStatus(requestId, FRANKEN_STYLE_NFT_ADDRESS);
 
   async function handleFuse() {
-    if (!walletClient || !publicClient || !address || !BURN_VAULT_ADDRESS) return;
+    if (!walletClient || !publicClient || !address || !burnVaultAddress) return;
 
     try {
       setStage("approving");
@@ -41,7 +42,7 @@ export function FuseFlow({ selected, onReset }: FuseFlowProps) {
           address: collection,
           abi: erc721Abi,
           functionName: "isApprovedForAll",
-          args: [address, BURN_VAULT_ADDRESS],
+          args: [address, burnVaultAddress],
         });
         if (isApproved) continue;
 
@@ -49,14 +50,14 @@ export function FuseFlow({ selected, onReset }: FuseFlowProps) {
           address: collection,
           abi: erc721Abi,
           functionName: "setApprovalForAll",
-          args: [BURN_VAULT_ADDRESS, true],
+          args: [burnVaultAddress, true],
         });
         await publicClient.waitForTransactionReceipt({ hash: approveHash });
       }
 
       setStage("burning");
       const burnHash = await walletClient.writeContract({
-        address: BURN_VAULT_ADDRESS,
+        address: burnVaultAddress,
         abi: burnVaultAbi,
         functionName: "burnForFusion",
         args: [selected.map((s) => s.collection), selected.map((s) => BigInt(s.tokenId))],
@@ -112,6 +113,15 @@ export function FuseFlow({ selected, onReset }: FuseFlowProps) {
       {stage === "completed" && (
         <div className="fuse-flow__reveal">
           <p>🎉 Your FrankenStyle NFT #{status.newTokenId} has been minted!</p>
+          {OPENSEA_BASE_URL && FRANKEN_STYLE_NFT_ADDRESS && (
+            <a
+              href={`${OPENSEA_BASE_URL}/${FRANKEN_STYLE_NFT_ADDRESS}/${status.newTokenId}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              View on OpenSea
+            </a>
+          )}
           <button type="button" onClick={onReset}>
             Fuse more
           </button>
