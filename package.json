@@ -1,0 +1,19 @@
+{
+  "name": "frankenstyle",
+  "private": true,
+  "version": "0.1.0",
+  "description": "FrankenStyle - NFT Fusion Platform. Burn dead NFTs on source chains, mint fused NFTs on Robinhood Chain.",
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "build": "pnpm -r --filter=./packages/* --filter=./services/* --filter=./frontend build",
+    "dev:relayer": "pnpm --filter @frankenstyle/relayer dev",
+    "dev:indexer": "pnpm --filter @frankenstyle/indexer dev",
+    "dev:renderer": "pnpm --filter @frankenstyle/renderer dev",
+    "dev:frontend": "pnpm --filter @frankenstyle/frontend dev",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck"
+  }
+}
