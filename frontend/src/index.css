@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-void text-zinc-100 font-display antialiased;
+    background-image: radial-gradient(circle at top, rgba(168, 85, 247, 0.08), transparent 55%);
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-bold tracking-tight;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-void-card border border-void-border rounded-xl;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-degen-purple px-4 py-2 font-semibold text-white transition hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-void-border px-4 py-2 font-semibold text-zinc-200 transition hover:bg-void-soft disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .input {
+    @apply w-full rounded-lg border border-void-border bg-void-soft px-3 py-2 text-zinc-100 placeholder-zinc-500 outline-none focus:border-degen-purple;
+  }
+
+  .label {
+    @apply mb-1 block text-xs font-mono uppercase tracking-wider text-zinc-400;
+  }
+
+  .pill {
+    @apply rounded-full px-2.5 py-0.5 text-xs font-mono uppercase tracking-wide;
+  }
+}
